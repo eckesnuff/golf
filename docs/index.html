@@ -293,6 +293,128 @@ tr.old {
     margin: 0;
     padding: 0.75em 1.25em;
 }
+
+/* ---------- Uppfräschning: ligger sist och skriver över stilarna ovan ---------- */
+:root {
+    --accent: #dbf450;          /* limegrönt från loggan */
+    --accent-ink: #0b3939;
+    --card: rgba(0,0,0,0.28);
+    --muted: rgba(255,255,255,0.65);
+}
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.tools input {
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.08);
+    background: var(--card);
+    font-weight: 600;
+    transition: background 0.2s, transform 0.1s;
+}
+.tools input:hover { border: 1px solid rgba(255,255,255,0.35); }
+.tools input:active { transform: scale(0.98); }
+.tools input.chat-btn {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+    font-size: 105%;
+    box-shadow: 0 4px 14px rgba(219,244,80,0.25);
+}
+.toggle, .panel { border-radius: 12px; }
+form .button { border-radius: 10px; font-weight: 600; }
+
+/* Handicap som ett stort nyckeltal */
+.hcp {
+    border: 0;
+    background: var(--card);
+    border-radius: 16px;
+    padding: 0.6em 1.4em;
+    font-size: 1.5em;
+    letter-spacing: 0.02em;
+}
+.hcp span { color: var(--accent); }
+
+/* Rundtabellen: tätare, tydligare rubriker, siffror i linje */
+table { font-variant-numeric: tabular-nums; }
+th, td { padding: 0.7em 0.9em; }
+th {
+    font-size: 0.75em;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+}
+tbody tr { border-bottom: 1px solid rgba(255,255,255,0.06); }
+tr.top8 { background-color: rgba(219,244,80,0.10); box-shadow: inset 3px 0 0 var(--accent); }
+
+/* Chatten */
+.chat-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+    padding: 0.75em 1em;
+    background: rgba(0,0,0,0.3);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    flex-shrink: 0;
+}
+.chat-avatar {
+    width: 2.4em; height: 2.4em;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 1.05em;
+    flex-shrink: 0;
+}
+.chat-title { display: flex; flex-direction: column; line-height: 1.25; flex: 1; }
+.chat-title span { font-size: 0.8em; color: var(--muted); }
+.chat-header .chat-close-btn,
+#chat:not(.hidden) .chat-header .chat-close-btn {
+    display: flex;
+    width: auto;
+    padding: 0.25em 0.4em;
+    background: none;
+    border: 0;
+    color: #fff;
+    font-size: 1.3em;
+    cursor: pointer;
+}
+.chat-msg {
+    border-radius: 16px;
+    line-height: 1.5;
+}
+.chat-msg.assistant {
+    background: rgba(0,66,8,0.45);
+    border-bottom-left-radius: 4px;
+}
+.chat-msg.user {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-bottom-right-radius: 4px;
+}
+.chat-msg.assistant strong { color: var(--accent); }
+/* Tabeller i svaren: kompakta, och skrollbara i sidled om de ändå blir för breda */
+.chat-msg table {
+    display: block;
+    overflow-x: auto;
+    font-size: 0.85em;
+    margin: 0.5em 0;
+    border-radius: 8px;
+    background: rgba(0,0,0,0.18);
+}
+.chat-msg th, .chat-msg td { padding: 0.4em 0.6em; white-space: nowrap; }
+.chat-msg td:first-child { white-space: normal; min-width: 7em; }
+#chatForm input[type=text] {
+    border-radius: 22px;
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 0.75em 1em;
+}
+#chatForm input[type=submit] {
+    border-radius: 22px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 0;
+}
     </style>
     <script>
         Number.prototype.gRound= function(){return Math.round(Number(this)*10)/10};
@@ -700,7 +822,7 @@ tr.old {
         </div>
         <div class="content panel">
             <div class="intro toggle">
-                <h1>WGH-kalylatorn</h1>
+                <h1>WGH-kalkylatorn</h1>
                 <p>Klicka på knappen <span>Hämta rundor</span> för att läsa in dina registrerade rundor från min golf</p>
                 <p>När rundorna har hämtats kan du använda funktionen <span>Lägg till</span> för att antingen 
                     mata in din senaste runda för att ta reda på ditt nya hcp eller bara spekulera i framtida resultat.
@@ -773,7 +895,11 @@ tr.old {
             </fieldset>
         </form>
         <div class="chat toggle hidden" id="chat">
-            <button class="chat-close-btn" id="chatClose">&#x2715;</button>
+            <div class="chat-header">
+                <div class="chat-avatar">H</div>
+                <div class="chat-title"><strong>Hasse</strong><span>Golfpro sedan 70-talet</span></div>
+                <button class="chat-close-btn" id="chatClose" aria-label="Stäng">&#x2715;</button>
+            </div>
             <div id="chatMessages" class="chat-messages"></div>
             <form id="chatForm">
                 <input type="text" id="chatInput" placeholder="Fråga Hasse om dina rundor..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />

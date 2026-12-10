@@ -17,7 +17,7 @@ namespace backend.Services
         {
             var engine = new Engine(o => o
                 .Strict()
-                .TimeoutInterval(TimeSpan.FromSeconds(3))
+                .TimeoutInterval(TimeSpan.FromSeconds(10))
                 .LimitMemory(200_000_000)
                 .LimitRecursion(64)
                 .MaxStatements(20_000_000)
@@ -42,7 +42,7 @@ namespace backend.Services
             }
             catch (TimeoutException)
             {
-                return ("Fel: tidsgränsen (3 s) överskreds. Förenkla koden.", true);
+                return ("Fel: tidsgränsen (10 s) överskreds. Förenkla koden.", true);
             }
             catch (MemoryLimitExceededException)
             {

@@ -121,7 +121,8 @@ namespace backend.Controllers
                 var sessionToken = Guid.NewGuid().ToString("N");
                 _cache.Set(sessionToken, new GolferSession
                 {
-                    SystemContext = BuildSystemContext(mergedScores, gender, obfuscatedGid)
+                    RoundsJson = BuildRoundsJson(mergedScores),
+                    PlayerInfo = BuildPlayerInfo(gender, obfuscatedGid)
                 }, new MemoryCacheEntryOptions { SlidingExpiration = TimeSpan.FromMinutes(10) });
 
                 var result = Result.OK().WithData(convertedResult);
@@ -137,76 +138,43 @@ namespace backend.Controllers
 
         }
 
-        private static JArray TrimScoresForChat(JArray scores)
+        private static string BuildRoundsJson(JArray scores)
         {
             var result = new JArray();
-            foreach (JObject score in scores)
+            foreach (JObject score in scores.OfType<JObject>()
+                         .OrderByDescending(s => s["date"]?.Type == JTokenType.Date ? (DateTime)s["date"] : DateTime.MinValue))
             {
                 var trimmed = new JObject
                 {
-                    ["date"]              = score["date"],
-                    ["clubName"]          = score["clubName"],
-                    ["courseName"]        = score["courseName"],
-                    ["playingHcp"]        = score["playingHcp"],
-                    ["adjustedHcp"]       = score["adjustedHcp"],
-                    ["par"]               = score["par"],
-                    ["tee"]               = score["tee"],
+                    ["date"]                = score["date"]?.Type == JTokenType.Date ? ((DateTime)score["date"]).ToString("yyyy-MM-dd") : score["date"],
+                    ["clubName"]            = score["clubName"],
+                    ["courseName"]          = score["courseName"],
+                    ["playingHcp"]          = score["playingHcp"],
+                    ["adjustedHcp"]         = score["adjustedHcp"],
+                    ["par"]                 = score["par"],
+                    ["tee"]                 = score["tee"],
                     ["numberOfHolesPlayed"] = score["numberOfHolesPlayed"],
-                    ["markerName"]        = score["markerName"]
+                    ["markerName"]          = score["markerName"]
                 };
 
+                var trimmedHoles = new JArray();
                 if (score["holes"] is JArray holes)
-                {
-                    var trimmedHoles = new JArray();
-                    foreach (JObject hole in holes)
+                    foreach (JObject hole in holes.OfType<JObject>())
                         trimmedHoles.Add(new JObject
                         {
                             ["number"] = hole["number"],
                             ["par"]    = hole["par"],
                             ["brutto"] = hole["brutto"]
                         });
-                    trimmed["holes"] = trimmedHoles;
-                }
+                trimmed["holes"] = trimmedHoles;
 
                 result.Add(trimmed);
             }
-            return result;
+            return result.ToString(Formatting.None);
         }
 
-        private string BuildSystemContext(JArray scores, string gender, string obfuscatedGid)
-        {
-            var sb = new StringBuilder();
-            sb.AppendLine("You are a golf performance analyst. Answer questions about the player's golf rounds.");
-            sb.AppendLine();
-            sb.AppendLine($"Player: {obfuscatedGid} | Gender: {gender}");
-            sb.AppendLine();
-            sb.AppendLine("Field reference:");
-            sb.AppendLine("  date: when the round was played");
-            sb.AppendLine("  clubName / courseName: venue");
-            sb.AppendLine("  playingHcp: the handicap strokes the player was allocated for the round");
-            sb.AppendLine("  adjustedHcp: adjusted handicap after the round — can be higher than playingHcp if the player scored worse than their allocation (e.g. playingHcp 5 but played like a 7)");
-            sb.AppendLine("  par: course par");
-            sb.AppendLine("  tee: tee played from");
-            sb.AppendLine("  numberOfHolesPlayed: 9 or 18");
-            sb.AppendLine("  markerName: name of the marker/scorer");
-            sb.AppendLine("  holes[].number: hole number");
-            sb.AppendLine("  holes[].par: par for the hole (3, 4 or 5)");
-            sb.AppendLine("  holes[].brutto: gross score (actual strokes taken on that hole)");
-            sb.AppendLine();
-            sb.AppendLine("Golf scoring terms — always derived from hole.brutto (actual shots taken) vs hole.par (shots needed for par):");
-            sb.AppendLine("  HIO / Hole in one: brutto = 1, regardless of par");
-            sb.AppendLine("  Albatross:         brutto = par - 3");
-            sb.AppendLine("  Eagle:             brutto = par - 2");
-            sb.AppendLine("  Birdie:            brutto = par - 1");
-            sb.AppendLine("  Par:               brutto = par");
-            sb.AppendLine("  Bogey:             brutto = par + 1");
-            sb.AppendLine("  Double bogey:      brutto = par + 2");
-            sb.AppendLine("  Example: brutto 2 on a par 3 = birdie (one less than par, NOT eagle)");
-            sb.AppendLine();
-            sb.AppendLine("Rounds (newest first):");
-            sb.AppendLine(TrimScoresForChat(scores).ToString(Newtonsoft.Json.Formatting.None));
-            return sb.ToString();
-        }
+        private static string BuildPlayerInfo(string gender, string obfuscatedGid) =>
+            $"Player: {obfuscatedGid} | Gender: {gender}";
 
         private string GenerateUniqueId(string golfId)
         {

@@ -8,6 +8,10 @@ namespace backend.Models
         public string RoundsJson { get; set; }
         /// <summary>Liten per-spelare-info som läggs efter den cachade systemprompten.</summary>
         public string PlayerInfo { get; set; }
+        /// <summary>Hasses hälsning (markdown), uträknad med kod vid inloggning.</summary>
+        public string Greeting { get; set; }
+        /// <summary>Kort engelsk sammanfattning av hälsningen, så att modellen vet vad som sagts.</summary>
+        public string GreetingSummary { get; set; }
         /// <summary>Bara frågor och svar i text. Råa verktygsresultat sparas inte mellan frågor.</summary>
         public List<ClaudeMessage> History { get; set; } = new();
     }

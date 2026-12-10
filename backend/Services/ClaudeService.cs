@@ -64,7 +64,9 @@ namespace backend.Services
                 // Statiskt -> cachas (tools + system ligger före denna brytpunkt).
                 new() { Text = Prompts.System, CacheControl = new BetaCacheControlEphemeral() },
                 // Varierar -> efter brytpunkten.
-                new() { Text = $"Today's date: {DateTime.Today:yyyy-MM-dd}\n{session.PlayerInfo}" },
+                new() { Text = $"Today's date: {DateTime.Today:yyyy-MM-dd}\n{session.PlayerInfo}" +
+                    (string.IsNullOrEmpty(session.GreetingSummary) ? "" :
+                        $"\nYou opened the chat with a greeting computed by code from these numbers: {session.GreetingSummary}") },
             };
 
             var usage = new ClaudeUsage();

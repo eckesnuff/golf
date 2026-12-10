@@ -20,6 +20,18 @@ namespace backend.Controllers
             _cache = cache;
         }
 
+        // POST api/query/greeting  { sessionToken }
+        // Hasses första meddelande. Uträknat med kod vid inloggning, kostar inga AI-anrop.
+        [HttpPost("greeting")]
+        public ActionResult<Result> Greeting(QueryRequest request)
+        {
+            if (string.IsNullOrEmpty(request.SessionToken) ||
+                !_cache.TryGetValue(request.SessionToken, out GolferSession session))
+                return Unauthorized(Result.Error("Session expired or invalid"));
+
+            return Result.OK().WithData(new { text = session.Greeting });
+        }
+
         [HttpPost]
         public async Task<ActionResult<Result>> Post(QueryRequest request)
         {

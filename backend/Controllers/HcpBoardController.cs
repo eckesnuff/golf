@@ -119,11 +119,15 @@ namespace backend.Controllers
                     return Result.Error("Kunde inte parsa rundor");
 
                 var sessionToken = Guid.NewGuid().ToString("N");
+                var (greeting, greetingSummary) = HasseGreeting.Build(
+                    mergedScores, dataConverter.GetFirstNameFromToken(loginResult.Data));
                 _cache.Set(sessionToken, new GolferSession
                 {
                     RoundsJson = BuildRoundsJson(mergedScores),
-                    PlayerInfo = BuildPlayerInfo(gender, obfuscatedGid)
-                }, new MemoryCacheEntryOptions { SlidingExpiration = TimeSpan.FromMinutes(10) });
+                    PlayerInfo = BuildPlayerInfo(gender, obfuscatedGid),
+                    Greeting = greeting,
+                    GreetingSummary = greetingSummary
+                },new MemoryCacheEntryOptions { SlidingExpiration = TimeSpan.FromMinutes(10) });
 
                 var result = Result.OK().WithData(convertedResult);
                 result.SessionToken = sessionToken;

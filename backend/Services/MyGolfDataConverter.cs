@@ -48,6 +48,34 @@ public class MyGolfDataConverter
         catch { return ""; }
     }
 
+    /// <summary>
+    /// Förnamn ur Min Golf-token. Claim-namnet är inte verifierat, så flera vanliga varianter provas.
+    /// </summary>
+    public string GetFirstNameFromToken(string personToken)
+    {
+        try
+        {
+            var parts = personToken?.Split('.');
+            if (parts?.Length < 2) return null;
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+            var claims = JObject.Parse(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload)));
+
+            foreach (var key in new[] { "firstName", "firstname", "given_name", "givenName" })
+                if (claims[key]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)claims[key]))
+                    return Capitalize(((string)claims[key]).Trim().Split(' ')[0]);
+
+            foreach (var key in new[] { "name", "fullName", "fullname" })
+                if (claims[key]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)claims[key]))
+                    return Capitalize(((string)claims[key]).Trim().Split(' ')[0]);
+        }
+        catch { }
+        return null;
+    }
+
+    private static string Capitalize(string s) =>
+        s.Length == 0 ? s : char.ToUpper(s[0]) + s[1..].ToLower();
+
     public Data ConvertFromRawScores(JArray scores, string gender, string obfuscatedGid)
     {
         var data = new Data();

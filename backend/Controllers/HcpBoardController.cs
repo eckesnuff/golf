@@ -148,6 +148,7 @@ namespace backend.Controllers
             foreach (JObject score in scores.OfType<JObject>()
                          .OrderByDescending(s => s["date"]?.Type == JTokenType.Date ? (DateTime)s["date"] : DateTime.MinValue))
             {
+                var calculated = (bool?)score["isCalculated"] == true;
                 var trimmed = new JObject
                 {
                     ["date"]                = score["date"]?.Type == JTokenType.Date ? ((DateTime)score["date"]).ToString("yyyy-MM-dd") : score["date"],
@@ -155,22 +156,35 @@ namespace backend.Controllers
                     ["courseName"]          = score["courseName"],
                     ["playingHcp"]          = score["playingHcp"],
                     ["adjustedHcp"]         = score["adjustedHcp"],
+                    // Handicapresultatet och poängen finns även när rundan registrerats utan hålscorer.
+                    ["hcpResult"]           = calculated && score["hcp"]?.Type is JTokenType.Float or JTokenType.Integer ? score["hcp"] : null,
+                    ["points"]              = score["points"]?.Type == JTokenType.Integer ? score["points"] : null,
                     ["par"]                 = score["par"],
                     ["tee"]                 = score["tee"],
                     ["numberOfHolesPlayed"] = score["numberOfHolesPlayed"],
                     ["markerName"]          = score["markerName"]
                 };
 
+                // Slag kan saknas (null, tomt eller 0) om rundan registrerats med bara totalpoäng.
+                // Normalisera till ett heltal > 0 eller null, så att modellen bara har ett fall att hantera.
                 var trimmedHoles = new JArray();
                 if (score["holes"] is JArray holes)
                     foreach (JObject hole in holes.OfType<JObject>())
+                    {
+                        int? brutto = hole["brutto"]?.Type == JTokenType.Integer && (int)hole["brutto"] > 0
+                            ? (int)hole["brutto"]
+                            : int.TryParse(hole["brutto"]?.ToString(), out var b) && b > 0 ? b : null;
                         trimmedHoles.Add(new JObject
                         {
                             ["number"] = hole["number"],
                             ["par"]    = hole["par"],
-                            ["brutto"] = hole["brutto"]
+                            ["brutto"] = brutto
                         });
+                    }
                 trimmed["holes"] = trimmedHoles;
+                var nHoles = (int?)score["numberOfHolesPlayed"] ?? 0;
+                trimmed["holesRegistered"] = nHoles > 0 &&
+                    trimmedHoles.Count(h => h["brutto"]?.Type == JTokenType.Integer) == nHoles;
 
                 result.Add(trimmed);
             }

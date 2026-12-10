@@ -9,22 +9,23 @@ namespace backend.Services
 {
     /// <summary>
     /// Hasses första meddelande i chatten. Räknas fram med kod vid inloggning, ingen AI.
+    ///
+    /// Trenden bygger på handicapresultatet ("hcp" på rundan), som finns för alla rundor som räknas
+    /// till handicap, även de som registrerats med bara totalpoäng och alltså saknar hålscorer.
+    /// Antal slag visas bara för rundor där alla hål har registrerade slag.
     /// </summary>
     public static class HasseGreeting
     {
         private static readonly CultureInfo Sv = new("sv-SE");
 
-        private record Played(DateTime Date, string Course, int Brutto, int Par)
-        {
-            public int OverPar => Brutto - Par;
-        }
+        private record Played(DateTime Date, string Course, double Diff, int? Points, int? Brutto, int? OverPar);
 
         /// <param name="scores">Råa rundor från Min Golf.</param>
         /// <param name="firstName">Spelarens förnamn, eller null.</param>
         /// <returns>Markdown för chatten, och en kort sammanfattning som modellen får veta om.</returns>
         public static (string Markdown, string Summary) Build(JArray scores, string firstName)
         {
-            var rounds = CompleteRounds(scores);
+            var rounds = CalculatedRounds(scores);
             var sb = new StringBuilder();
             sb.AppendLine(string.IsNullOrWhiteSpace(firstName) ? "Hej! Hasse här." : $"Hej {firstName}! Hasse här.");
             sb.AppendLine();
@@ -32,27 +33,27 @@ namespace backend.Services
             string summary;
             if (rounds.Count < 3)
             {
-                sb.AppendLine("Jag hittar knappt några kompletta 18-hålsrundor att räkna på. " +
+                sb.AppendLine("Jag hittar knappt några rundor att räkna på. " +
                               "Det är svårt att såga någon som inte spelar. Gå ut och spela, så har vi något att prata om.");
-                summary = $"Only {rounds.Count} complete 18-hole rounds found, no trend given.";
+                summary = FormattableString.Invariant($"Only {rounds.Count} handicap rounds found, no trend given.");
             }
             else
             {
                 var last = rounds.Take(10).ToList();
                 var prev = rounds.Skip(10).Take(10).ToList();
-                var avgLast = last.Average(r => r.OverPar);
-                var best = last.OrderBy(r => r.OverPar).ThenByDescending(r => r.Date).First();
-                var worst = last.OrderByDescending(r => r.OverPar).ThenByDescending(r => r.Date).First();
+                var avgLast = last.Average(r => r.Diff);
+                var best = last.OrderBy(r => r.Diff).ThenByDescending(r => r.Date).First();
+                var worst = last.OrderByDescending(r => r.Diff).ThenByDescending(r => r.Date).First();
 
                 sb.Append($"Jag har gått igenom dina senaste {last.Count} rundor " +
                           $"({Day(last.Last().Date)} – {Day(last.First().Date)}). " +
-                          $"Du har gått på **{Signed(avgLast)}** över par i snitt");
+                          $"Du har spelat på ett handicapresultat på **{Num(avgLast)}** i snitt");
 
                 if (prev.Count >= 5)
                 {
-                    var avgPrev = prev.Average(r => r.OverPar);
+                    var avgPrev = prev.Average(r => r.Diff);
                     var diff = avgLast - avgPrev;
-                    sb.Append($", mot **{Signed(avgPrev)}** rundorna innan. ");
+                    sb.Append($", mot **{Num(avgPrev)}** rundorna innan. ");
                     sb.AppendLine(diff <= -1 ? Pick(Better) : diff >= 1 ? Pick(Worse) : Pick(Same));
                 }
                 else
@@ -61,26 +62,25 @@ namespace backend.Services
                 }
 
                 sb.AppendLine();
-                sb.AppendLine($"Bästa rundan var **{best.Brutto}** ({Signed(best.OverPar)}) på {best.Course} den {Day(best.Date)}, " +
-                              $"sämsta **{worst.Brutto}** ({Signed(worst.OverPar)}) på {worst.Course} den {Day(worst.Date)}.");
+                sb.AppendLine($"Bästa rundan var på {best.Course} den {Day(best.Date)}, {Describe(best)}. " +
+                              $"Sämsta på {worst.Course} den {Day(worst.Date)}, {Describe(worst)}.");
 
                 // Handicapindex nu, och som det var innan de här rundorna (samma regler som calcHcp i frontend).
-                var differentials = Differentials(scores);
-                var hcpNew = HcpIndex(differentials);
-                var hcpOld = HcpIndex(differentials.Where(d => d.Date < last.Last().Date).ToList());
+                var hcpNew = HcpIndex(rounds);
+                var hcpOld = HcpIndex(rounds.Where(r => r.Date < last.Last().Date).ToList());
                 if (hcpOld.HasValue && hcpNew.HasValue)
                 {
-                    sb.Append($"Handicapet har gått från **{hcpOld.Value.ToString("0.0", Sv)}** till **{hcpNew.Value.ToString("0.0", Sv)}**. ");
+                    sb.Append($"Handicapet har gått från **{Num(hcpOld.Value)}** till **{Num(hcpNew.Value)}**. ");
                     sb.AppendLine(hcpNew < hcpOld - 0.05 ? "Det får man ändå kalla framsteg."
                         : hcpNew > hcpOld + 0.05 ? "Åt fel håll, men det visste du nog redan."
                         : "Det står still, precis som ungdomen i kön till rangen.");
                 }
 
                 summary =
-                    FormattableString.Invariant($"Last {last.Count} complete 18-hole rounds: avg {avgLast:+0.0;-0.0} over par") +
-                    (prev.Count >= 5 ? FormattableString.Invariant($" (previous {prev.Count}: {prev.Average(r => r.OverPar):+0.0;-0.0})") : "") +
-                    FormattableString.Invariant($"; best {best.Brutto} at {best.Course} {best.Date:yyyy-MM-dd}; worst {worst.Brutto} at {worst.Course} {worst.Date:yyyy-MM-dd}") +
-                    (hcpOld.HasValue && hcpNew.HasValue ? FormattableString.Invariant($"; handicap {hcpOld:0.0} -> {hcpNew:0.0}") : "") + ".";
+                    FormattableString.Invariant($"Last {last.Count} handicap rounds: avg handicap result {avgLast:0.0}") +
+                    (prev.Count >= 5 ? FormattableString.Invariant($" (previous {prev.Count}: {prev.Average(r => r.Diff):0.0})") : "") +
+                    FormattableString.Invariant($"; best round {best.Course} {best.Date:yyyy-MM-dd} (result {best.Diff:0.0}); worst {worst.Course} {worst.Date:yyyy-MM-dd} (result {worst.Diff:0.0})") +
+                    (hcpOld.HasValue && hcpNew.HasValue ? FormattableString.Invariant($"; handicap index {hcpOld:0.0} -> {hcpNew:0.0}") : "") + ".";
             }
 
             sb.AppendLine();
@@ -93,6 +93,14 @@ namespace backend.Services
             sb.AppendLine("Och fråga gärna om vädret och vinden. Då får du höra vad jag tycker om den ursäkten.");
 
             return (sb.ToString().Trim(), summary);
+        }
+
+        private static string Describe(Played r)
+        {
+            var parts = new List<string> { $"handicapresultat **{Num(r.Diff)}**" };
+            if (r.Points.HasValue) parts.Add($"{r.Points} poäng");
+            if (r.Brutto.HasValue) parts.Add($"{r.Brutto} slag ({Signed(r.OverPar.Value)})");
+            return string.Join(", ", parts);
         }
 
         private static readonly string[] Better =
@@ -113,27 +121,65 @@ namespace backend.Services
 
         private static string Pick(string[] options) => options[Random.Shared.Next(options.Length)];
 
-        private static string Signed(double v) => (v > 0 ? "+" : "") + v.ToString("0.0", Sv);
+        private static string Num(double v) => v.ToString("0.0", Sv);
         private static string Signed(int v) => v > 0 ? $"+{v}" : v.ToString();
         private static string Day(DateTime d) => d.ToString("d MMMM yyyy", Sv);
 
-        /// <summary>Handicapresultat (fältet "hcp") för rundor som räknas till handicap, nyaste först.</summary>
-        private static List<(DateTime Date, double Diff)> Differentials(JArray scores) =>
-            scores.OfType<JObject>()
-                .Where(s => s["date"]?.Type == JTokenType.Date &&
-                            (bool?)s["isCalculated"] == true &&
-                            s["hcp"]?.Type is JTokenType.Float or JTokenType.Integer)
-                .Select(s => ((DateTime)s["date"], (double)s["hcp"]))
-                .OrderByDescending(d => d.Item1)
-                .ToList();
+        /// <summary>
+        /// Rundor som räknas till handicap, nyaste först. Slag och över par fylls bara i när
+        /// alla spelade hål har registrerade slag; rundor med bara totalpoäng är ändå med.
+        /// </summary>
+        private static List<Played> CalculatedRounds(JArray scores)
+        {
+            var list = new List<Played>();
+            foreach (var s in scores.OfType<JObject>())
+            {
+                try
+                {
+                    if (s["date"]?.Type != JTokenType.Date) continue;
+                    if ((bool?)s["isCalculated"] != true) continue;
+                    if (s["hcp"]?.Type is not (JTokenType.Float or JTokenType.Integer)) continue;
+
+                    int? brutto = null, overPar = null;
+                    var nHoles = (int?)s["numberOfHolesPlayed"] ?? 0;
+                    if (s["holes"] is JArray holes)
+                    {
+                        var played = holes.OfType<JObject>()
+                            .Where(h => h["brutto"]?.Type == JTokenType.Integer && (int)h["brutto"] > 0 &&
+                                        h["par"]?.Type == JTokenType.Integer && (int)h["par"] > 0)
+                            .ToList();
+                        if (nHoles > 0 && played.Count == nHoles)
+                        {
+                            brutto = played.Sum(h => (int)h["brutto"]);
+                            overPar = brutto - played.Sum(h => (int)h["par"]);
+                        }
+                    }
+
+                    var club = ShortClub((string)s["clubName"]);
+                    var course = (string)s["courseName"];
+                    list.Add(new Played(
+                        (DateTime)s["date"],
+                        string.IsNullOrWhiteSpace(course) ? club : $"{club} {course}",
+                        (double)s["hcp"],
+                        s["points"]?.Type == JTokenType.Integer ? (int)s["points"] : null,
+                        brutto,
+                        overPar));
+                }
+                catch
+                {
+                    // En trasig runda ska inte stoppa hälsningen.
+                }
+            }
+            return list.OrderByDescending(r => r.Date).ToList();
+        }
 
         /// <summary>
         /// WHS-index: snitt av de bästa resultaten bland de 20 senaste, med samma tabell och
         /// justering som getHcpCondition i docs/index.html. Null om det inte finns några rundor.
         /// </summary>
-        private static double? HcpIndex(List<(DateTime Date, double Diff)> newestFirst)
+        private static double? HcpIndex(List<Played> newestFirst)
         {
-            var recent = newestFirst.Take(20).Select(d => Math.Round(d.Diff, 1, MidpointRounding.AwayFromZero)).ToList();
+            var recent = newestFirst.Take(20).Select(r => Math.Round(r.Diff, 1, MidpointRounding.AwayFromZero)).ToList();
             var n = recent.Count;
             if (n == 0) return null;
 
@@ -149,36 +195,6 @@ namespace backend.Services
             else { top = 1; seed = n == 4 ? -1 : n < 4 ? -2 : 0; }
 
             return Math.Round(recent.OrderBy(d => d).Take(top).Average() + seed, 1, MidpointRounding.AwayFromZero);
-        }
-
-        /// <summary>18-hålsrundor där alla hål har registrerade slag, nyaste först.</summary>
-        private static List<Played> CompleteRounds(JArray scores)
-        {
-            var list = new List<Played>();
-            foreach (var s in scores.OfType<JObject>())
-            {
-                try
-                {
-                    if (s["date"]?.Type != JTokenType.Date) continue;
-                    if ((int?)s["numberOfHolesPlayed"] != 18 || s["holes"] is not JArray holes) continue;
-                    var played = holes.OfType<JObject>()
-                        .Where(h => (int?)h["brutto"] > 0 && (int?)h["par"] > 0).ToList();
-                    if (played.Count != 18) continue;
-
-                    var club = ShortClub((string)s["clubName"]);
-                    var course = (string)s["courseName"];
-                    list.Add(new Played(
-                        (DateTime)s["date"],
-                        string.IsNullOrWhiteSpace(course) ? club : $"{club} {course}",
-                        played.Sum(h => (int)h["brutto"]),
-                        played.Sum(h => (int)h["par"])));
-                }
-                catch
-                {
-                    // En trasig runda ska inte stoppa hälsningen.
-                }
-            }
-            return list.OrderByDescending(r => r.Date).ToList();
         }
 
         private static string ShortClub(string club) =>

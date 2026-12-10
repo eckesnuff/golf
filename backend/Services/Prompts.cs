@@ -50,15 +50,29 @@ type Round = {
   adjustedHcp: number | null; // adjusted handicap after the round; can be higher than playingHcp
                               // if the player scored worse than the allocation
                               // (e.g. playingHcp 5 but played like a 7)
+  hcpResult: number | null;   // the round's handicap result (score differential); lower is better.
+                              // null if the round doesn't count for handicap
+  points: number | null;      // stableford points for the round
   par: number | null;         // course par
   tee: string | null;         // tee played from
   numberOfHolesPlayed: number;// 9 or 18
   markerName: string | null;  // marker/scorer, usually the playing partner
-  holes: { number: number; par: number; brutto: number | null }[]; // brutto = gross strokes
+  holesRegistered: boolean;   // true if every played hole has a brutto
+  holes: { number: number; par: number; brutto: number | null }[]; // brutto = gross strokes, null if not registered
 };
 const rounds: Round[];
 
-- Skip holes where brutto is null or 0 (not registered).
+- Some rounds were registered with total points only, so their holes have brutto null.
+  Such rounds still count in round-level statistics: number of rounds, courses, partners,
+  dates, points, hcpResult and handicap trends. They never count in hole statistics or in
+  stroke totals: skip holes where brutto is null, and only sum strokes for a round when
+  holesRegistered is true.
+- To rank or compare whole rounds across all of them, use hcpResult (or points); use
+  strokes only for rounds with holesRegistered, and say so if that leaves rounds out.
+- For how the player's scoring develops over time (per year, season, month), use the
+  average hcpResult per period over all rounds that have one. Never average stroke totals
+  over time unless the player asks for strokes specifically, and then only over rounds
+  with holesRegistered, saying how many rounds per period that leaves.
 - Scores vs par: hole in one = brutto 1; albatross = par - 3; eagle = par - 2;
   birdie = par - 1; par; bogey = par + 1; double bogey = par + 2.
   Brutto 2 on a par 3 is a birdie, not an eagle. "Birdies" means birdie or better

@@ -26,7 +26,7 @@ namespace backend.Services
         public ClaudeService(IConfiguration config)
         {
             _client = new AnthropicClient { ApiKey = config["Anthropic:ApiKey"] };
-            _model = config["Anthropic:Model"] ?? "claude-opus-5-5";
+            _model = config["Anthropic:Model"] ?? "claude-haiku-5-5";
         }
 
         private static readonly BetaToolUnion RunJsTool = new BetaTool
@@ -80,7 +80,7 @@ namespace backend.Services
             for (var call = 0; call < MaxApiCalls; call++)
             {
                 var callTimer = Stopwatch.StartNew();
-                var response = await _client.Beta.Messages.Create(new MessageCreateParams
+                var request = new MessageCreateParams
                 {
                     Model = _model,
                     MaxTokens = 16000,
@@ -90,9 +90,15 @@ namespace backend.Services
                     // Automatisk cachning av konversationen: varv 2..n i loopen läser varv 1 från cache.
                     CacheControl = new BetaCacheControlEphemeral(),
                     OutputConfig = new BetaOutputConfig { Effort = Effort.Low },
-                    Betas = ["server-side-fallback-2026-07-01"],
-                    Fallbacks = new Default(),
-                });
+                };
+                // Haiku har ingen fallback på serversidan; skicka den bara för övriga modeller.
+                if (!_model.StartsWith("claude-haiku"))
+                    request = request with
+                    {
+                        Betas = ["server-side-fallback-2026-07-01"],
+                        Fallbacks = new Default(),
+                    };
+                var response = await _client.Beta.Messages.Create(request);
 
                 usage.ApiCalls++;
                 usage.InputTokens += response.Usage.InputTokens;

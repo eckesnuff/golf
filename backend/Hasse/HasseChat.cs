@@ -107,21 +107,26 @@ public class HasseChat(IConfiguration config)
                 request = request with { Betas = ["server-side-fallback-2026-07-01"], Fallbacks = new Default() };
             var response = await _client.Beta.Messages.Create(request);
 
+            var model = response.Model.Raw();
+            long inputTokens = response.Usage.InputTokens, outputTokens = response.Usage.OutputTokens;
+            long cacheWrite = response.Usage.CacheCreationInputTokens ?? 0, cacheRead = response.Usage.CacheReadInputTokens ?? 0;
             var trace = new ApiCallTrace
             {
-                Model = response.Model.Raw(),
+                Model = model,
                 StopReason = response.StopReason?.Raw(),
-                InputTokens = response.Usage.InputTokens,
-                OutputTokens = response.Usage.OutputTokens,
-                CacheCreationTokens = response.Usage.CacheCreationInputTokens ?? 0,
-                CacheReadTokens = response.Usage.CacheReadInputTokens ?? 0,
+                InputTokens = inputTokens,
+                OutputTokens = outputTokens,
+                CacheCreationTokens = cacheWrite,
+                CacheReadTokens = cacheRead,
+                CostUsd = Pricing.CostUsd(model, inputTokens, outputTokens, cacheWrite, cacheRead),
                 ElapsedMs = callTimer.ElapsedMilliseconds,
             };
             usage.ApiCalls++;
-            usage.InputTokens += trace.InputTokens;
-            usage.OutputTokens += trace.OutputTokens;
-            usage.CacheCreationTokens += trace.CacheCreationTokens;
-            usage.CacheReadTokens += trace.CacheReadTokens;
+            usage.InputTokens += inputTokens;
+            usage.OutputTokens += outputTokens;
+            usage.CacheCreationTokens += cacheWrite;
+            usage.CacheReadTokens += cacheRead;
+            usage.CostUsd += trace.CostUsd;
             usage.Calls.Add(trace);
 
             var toolUses = new List<BetaToolUseBlock>();
@@ -158,6 +163,7 @@ public class HasseChat(IConfiguration config)
                     ? JsSandbox.Run(roundsJson, code)
                     : ($"Okänt verktyg eller saknad parameter: {toolUse.Name}", true);
 
+                if (isError) usage.ToolErrors++;
                 trace.ToolRuns.Add(new ToolRunTrace
                 {
                     Code = code,

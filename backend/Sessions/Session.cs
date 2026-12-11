@@ -1,5 +1,6 @@
 using backend.Hasse;
 using backend.MinGolf;
+using System.Security.Cryptography;
 using backend.Rounds;
 using Newtonsoft.Json.Linq;
 
@@ -17,6 +18,15 @@ public class Session
     public required MinGolfLogin MinGolf { get; init; }
 
     public bool Male => Gender == "Male";
+
+    /// <summary>Id för loggning i Application Insights. Slumpat, och aldrig samma som token.</summary>
+    public string Id { get; } = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+    public DateTime Started { get; } = DateTime.UtcNow;
+    /// <summary>Senaste anropet med sessionen, för att räkna ut hur länge den användes.</summary>
+    public DateTime LastSeen { get; set; } = DateTime.UtcNow;
+    public int Syncs { get; set; }
+    /// <summary>Hasses kostnad i sessionen, i USD.</summary>
+    public double CostUsd { get; set; }
 
     /// <summary>Alla rundor, nyaste först.</summary>
     public IReadOnlyList<Round> Rounds { get; private set; } = [];

@@ -17,6 +17,8 @@ public class ChatUsage
     public long CacheReadTokens { get; set; }
     public int ApiCalls { get; set; }
     public int ToolCalls { get; set; }
+    public int ToolErrors { get; set; }
+    public double CostUsd { get; set; }
     public long ElapsedMs { get; set; }
     /// <summary>Ett element per API-anrop i verktygsloopen.</summary>
     public List<ApiCallTrace> Calls { get; } = [];
@@ -30,6 +32,7 @@ public class ApiCallTrace
     public long OutputTokens { get; init; }
     public long CacheCreationTokens { get; init; }
     public long CacheReadTokens { get; init; }
+    public double CostUsd { get; init; }
     public long ElapsedMs { get; init; }
     public List<ToolRunTrace> ToolRuns { get; } = [];
 }

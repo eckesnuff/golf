@@ -40,6 +40,8 @@ async function login(golfId, password) {
     notify("Loggar in…");
     const session = await api("/api/session", { method: "POST", body: { golfId, password } });
     state.token = session.token;
+    // Knyter sidvisningar i Application Insights till samma spelare som händelserna från backend.
+    window.appInsights?.setAuthenticatedUserContext?.(session.golfId, undefined, true);
     state.greeted = false;
     document.body.classList.add("has-session");
     hidePanels();

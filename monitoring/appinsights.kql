@@ -1,0 +1,92 @@
+// Frågor för Application Insights: Azure-portalen → vilfordgolf (Application Insights) → Logs.
+// Klistra in en fråga i taget och kör. Ändra ago(30d) för en annan period.
+//
+// Händelserna skickas från backend/Telemetry/UsageLog.cs:
+//   Login, LoginFailed, RoundsSynced, RoundsSyncFailed, RoundAdded,
+//   ChatOpened, HasseQuestion, HasseQuestionFailed, HasseLimitReached, SessionEnded
+// user_AuthenticatedId = golf-id, session_Id = sessionens id.
+// Kostnad är i USD, uträknad med listpriserna i backend/Hasse/Pricing.cs.
+
+
+// 1. Användningen per dag: unika spelare, inloggningar, hämtningar, frågor och kostnad
+customEvents
+| where timestamp > ago(30d)
+| summarize
+    players = dcountif(user_AuthenticatedId, name == "Login"),
+    logins = countif(name == "Login"),
+    newPlayers = countif(name == "Login" and tostring(customDimensions.firstTime) == "True"),
+    syncs = countif(name == "RoundsSynced"),
+    chats = countif(name == "ChatOpened"),
+    questions = countif(name == "HasseQuestion"),
+    costUsd = round(sumif(todouble(customMeasurements.costUsd), name == "HasseQuestion"), 2)
+    by day = bin(timestamp, 1d)
+| order by day desc
+
+
+// 2. Per spelare: inloggningar, frågor, tokens och kostnad
+customEvents
+| where timestamp > ago(30d) and isnotempty(user_AuthenticatedId)
+| summarize
+    logins = countif(name == "Login"),
+    lastSeen = max(timestamp),
+    questions = countif(name == "HasseQuestion"),
+    inputTokens = sumif(todouble(customMeasurements.inputTokens), name == "HasseQuestion"),
+    outputTokens = sumif(todouble(customMeasurements.outputTokens), name == "HasseQuestion"),
+    cacheReadTokens = sumif(todouble(customMeasurements.cacheReadTokens), name == "HasseQuestion"),
+    costUsd = round(sumif(todouble(customMeasurements.costUsd), name == "HasseQuestion"), 2)
+    by golfId = user_AuthenticatedId
+| order by costUsd desc
+
+
+// 3. En spelares flöde, händelse för händelse. Byt golf-id.
+let golfId = "800101-001";
+union customEvents, pageViews, exceptions
+| where timestamp > ago(30d) and user_AuthenticatedId == golfId
+| project timestamp, session_Id, itemType, name,
+    question = tostring(customDimensions.question),
+    costUsd = todouble(customMeasurements.costUsd),
+    details = iff(itemType == "exception", outerMessage, "")
+| order by timestamp asc
+
+
+// 4. Sessioner: hur länge de varar, hur många frågor och vad de kostar
+customEvents
+| where timestamp > ago(30d) and name == "SessionEnded"
+| extend minutes = todouble(customMeasurements.minutes), questions = todouble(customMeasurements.questions),
+         costUsd = todouble(customMeasurements.costUsd)
+| summarize sessions = count(), avgMinutes = round(avg(minutes), 1), medianMinutes = percentile(minutes, 50),
+            avgQuestions = round(avg(questions), 1), totalCostUsd = round(sum(costUsd), 2)
+    by week = startofweek(timestamp)
+| order by week desc
+
+
+// 5. Hur ofta spelarna loggar in: dagar mellan inloggningar
+customEvents
+| where timestamp > ago(90d) and name == "Login"
+| order by user_AuthenticatedId asc, timestamp asc
+| extend previous = prev(timestamp), samePlayer = prev(user_AuthenticatedId) == user_AuthenticatedId
+| where samePlayer
+| summarize logins = count() + 1, medianDaysBetween = round(percentile(datetime_diff("hour", timestamp, previous) / 24.0, 50), 1)
+    by golfId = user_AuthenticatedId
+| order by logins desc
+
+
+// 6. Vad frågar spelarna Hasse om, och vilka frågor är dyra eller misslyckas?
+customEvents
+| where timestamp > ago(30d) and name in ("HasseQuestion", "HasseQuestionFailed")
+| project timestamp, golfId = user_AuthenticatedId, name,
+    question = tostring(customDimensions.question),
+    costUsd = round(todouble(customMeasurements.costUsd), 4),
+    toolCalls = toint(customMeasurements.toolCalls), toolErrors = toint(customMeasurements.toolErrors),
+    seconds = round(todouble(customMeasurements.elapsedMs) / 1000, 1)
+| order by costUsd desc
+
+
+// 7. Problem: misslyckade inloggningar och hämtningar, frågetaket och fel i backend
+union
+    (customEvents | where name in ("LoginFailed", "RoundsSyncFailed", "HasseQuestionFailed", "HasseLimitReached")
+        | project timestamp, kind = name, golfId = user_AuthenticatedId,
+            detail = coalesce(tostring(customDimensions.reason), tostring(customDimensions.error))),
+    (exceptions | project timestamp, kind = "exception", golfId = user_AuthenticatedId, detail = outerMessage)
+| where timestamp > ago(7d)
+| order by timestamp desc

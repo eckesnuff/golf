@@ -3,7 +3,7 @@ using backend.Hasse;
 using backend.MinGolf;
 using backend.Rounds;
 using backend.Sessions;
-using Microsoft.ApplicationInsights.Channel;
+using backend.Telemetry;
 using Microsoft.ApplicationInsights.Extensibility;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Azure.Cosmos;
@@ -13,7 +13,8 @@ var config = builder.Configuration;
 var debugTrace = config.GetValue("Chat:DebugTrace", builder.Environment.IsDevelopment());
 
 builder.Services.AddApplicationInsightsTelemetry();
-builder.Services.AddSingleton<ITelemetryInitializer, AuthenticatedUserInitializer>();
+builder.Services.AddSingleton<ITelemetryInitializer, GolferTelemetryInitializer>();
+builder.Services.AddSingleton<UsageLog>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton(new CosmosClient(config["CosmosDB:URL"], config["CosmosDB:PrimaryKey"]));
@@ -49,12 +50,3 @@ app.UseCors();
 app.MapGolfApi();
 await app.RunAsync();
 
-/// <summary>Kopplar telemetri i Application Insights till den inloggade spelaren (golf-id).</summary>
-internal class AuthenticatedUserInitializer(IHttpContextAccessor accessor) : ITelemetryInitializer
-{
-    public void Initialize(ITelemetry telemetry)
-    {
-        if (accessor.HttpContext?.User.Identity is { IsAuthenticated: true, Name: { } name })
-            telemetry.Context.User.AuthenticatedUserId = name;
-    }
-}

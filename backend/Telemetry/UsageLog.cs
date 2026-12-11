@@ -73,6 +73,8 @@ public class UsageLog(TelemetryClient telemetry)
         // Sätts här och inte bara från anropet, eftersom SessionEnded skickas utanför ett anrop.
         if (s is not null)
         {
+            // user_Id styr Users, Funnels och Retention i portalen; user_AuthenticatedId går att filtrera på.
+            e.Context.User.Id = s.GolfId;
             e.Context.User.AuthenticatedUserId = s.GolfId;
             e.Context.Session.Id = s.Id;
         }

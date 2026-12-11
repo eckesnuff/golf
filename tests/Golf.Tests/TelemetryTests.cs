@@ -41,6 +41,7 @@ public class TelemetryTests
 
         var e = Assert.IsType<EventTelemetry>(Assert.Single(channel.Items));
         Assert.Equal("HasseQuestion", e.Name);
+        Assert.Equal("800101-001", e.Context.User.Id);
         Assert.Equal("800101-001", e.Context.User.AuthenticatedUserId);
         Assert.Equal(session.Id, e.Context.Session.Id);
         Assert.Equal("Vilket hål är svårast?", e.Properties["question"]);

@@ -1,63 +1,57 @@
-using System;
-using backend;
-using backend.Models;
-using backend.Services;
+using backend.Api;
+using backend.Hasse;
+using backend.MinGolf;
+using backend.Rounds;
+using backend.Sessions;
 using Microsoft.ApplicationInsights.Channel;
 using Microsoft.ApplicationInsights.Extensibility;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.Azure.Cosmos;
 
 var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+var debugTrace = config.GetValue("Chat:DebugTrace", builder.Environment.IsDevelopment());
 
 builder.Services.AddApplicationInsightsTelemetry();
-builder.Services.AddSingleton<Persistence>(_ => new Persistence(
-    new Uri(builder.Configuration["CosmosDB:URL"]),
-    builder.Configuration["CosmosDB:PrimaryKey"]));
-builder.Services.AddSingleton<MyGolfService>();
-builder.Services.AddSingleton<ClaudeService>();
-builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ITelemetryInitializer, AuthenticatedUserInitializer>();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton<ITelemetryInitializer, CustomTelemetryInitializer>();
-builder.Services.AddControllersWithViews().AddNewtonsoftJson();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton(new CosmosClient(config["CosmosDB:URL"], config["CosmosDB:PrimaryKey"]));
+builder.Services.AddSingleton<RoundStore>();
+builder.Services.AddSingleton<SessionStore>();
+builder.Services.AddSingleton<HasseChat>();
+builder.Services.AddSingleton(new ChatOptions(config.GetValue("Chat:MaxQuestionsPerSession", 30), debugTrace));
+// Utan cookies, så att ingen inloggning mot Min Golf kan följa med till en annan användares anrop.
+builder.Services.AddHttpClient<MinGolfClient>()
+    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+    .SetIsOriginAllowed(origin => origin == "https://golf.vilford.com" ||
+                                  (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback))
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
 
 var app = builder.Build();
+await RoundStore.EnsureCreatedAsync(app.Services.GetRequiredService<CosmosClient>());
 
-using (var scope = app.Services.CreateScope())
+// Oväntade fel: ett kort meddelande till webben. Detaljer bara när felsökning är på.
+app.UseExceptionHandler(error => error.Run(ctx =>
 {
-    var persistence = scope.ServiceProvider.GetRequiredService<Persistence>();
-    await persistence.EnsureSetupAsync();
-}
-
-if (app.Environment.IsDevelopment())
-    app.UseDeveloperExceptionPage();
-else
-    app.UseHsts();
-
+    var ex = ctx.Features.Get<IExceptionHandlerFeature>()?.Error;
+    var message = debugTrace && ex != null ? ex.Message : "Något gick fel. Försök igen om en stund.";
+    return Results.Json(new { message }, statusCode: 500).ExecuteAsync(ctx);
+}));
+if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseHttpsRedirection();
-app.UseRouting();
-app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
-
+app.UseCors();
+app.MapGolfApi();
 await app.RunAsync();
 
-namespace backend
+/// <summary>Kopplar telemetri i Application Insights till den inloggade spelaren (saltad hash).</summary>
+internal class AuthenticatedUserInitializer(IHttpContextAccessor accessor) : ITelemetryInitializer
 {
-    public class CustomTelemetryInitializer : ITelemetryInitializer
+    public void Initialize(ITelemetry telemetry)
     {
-        private readonly IHttpContextAccessor _httpContextAccessor;
-
-        public CustomTelemetryInitializer(IHttpContextAccessor httpContextAccessor)
-        {
-            _httpContextAccessor = httpContextAccessor;
-        }
-
-        public void Initialize(ITelemetry telemetry)
-        {
-            var ctx = _httpContextAccessor.HttpContext;
-            if (ctx?.User?.Identity?.IsAuthenticated != true)
-                return;
-            telemetry.Context.User.AuthenticatedUserId = ctx.User.Identity.Name;
-        }
+        if (accessor.HttpContext?.User.Identity is { IsAuthenticated: true, Name: { } name })
+            telemetry.Context.User.AuthenticatedUserId = name;
     }
 }

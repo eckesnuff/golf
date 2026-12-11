@@ -1,0 +1,206 @@
+:root {
+    --accent: #dbf450;          /* limegrönt från loggan */
+    --accent-ink: #0b3939;
+    --card: rgba(0, 0, 0, 0.28);
+    --field: rgba(0, 0, 0, 0.3);
+    --muted: rgba(255, 255, 255, 0.65);
+    --line: rgba(255, 255, 255, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 0 1em;
+    color: #fff;
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    background: radial-gradient(circle at top right, rgb(97, 163, 163) 0%, rgb(51, 72, 72) 100%) fixed, #0b3939;
+}
+
+.hidden { display: none !important; }
+body:not(.loaded) .summary, body.loaded .intro { display: none; }
+/* Visas bara med eller utan inloggning */
+body:not(.has-session) .needs-session,
+body.has-session .no-session { display: none !important; }
+
+main { max-width: 1024px; margin: 0 auto; padding-bottom: 4em; }
+
+/* ---------- Knappar ---------- */
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button[disabled] { opacity: 0.5; cursor: default; }
+
+.tools { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 2em 0 1em; }
+.tools button {
+    flex: 1 1 40%;
+    padding: 1em;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    font-weight: 600;
+    transition: transform 0.1s;
+}
+.tools button:hover { border-color: rgba(255, 255, 255, 0.35); }
+.tools button:active { transform: scale(0.98); }
+.tools .primary,
+.button {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 0;
+    font-weight: 600;
+}
+.tools .primary { flex-basis: 100%; font-size: 105%; box-shadow: 0 4px 14px rgba(219, 244, 80, 0.25); }
+.button { padding: 1em 1.25em; border-radius: 10px; }
+
+/* ---------- Paneler och formulär ---------- */
+.panel { background: var(--card); border-radius: 12px; padding: 1em 1.25em; margin-bottom: 1em; }
+.intro h1 { margin-top: 0.3em; }
+.intro span { background: var(--field); padding: 2px 6px; border-radius: 4px; }
+
+form fieldset { border: 0; margin: 0; padding: 0; }
+form legend { font-weight: 600; padding: 0; margin-bottom: 0.5em; }
+label { display: block; margin: 1em 0 0.4em; }
+form input, form select {
+    -webkit-appearance: none;
+    appearance: none;
+    padding: 0.9em;
+    background: var(--field);
+    border: 0;
+    border-bottom: 2px solid rgba(0, 0, 0, 0.7);
+    border-radius: 0;
+    width: 100%;
+    max-width: 340px;
+}
+form select option { background: #fff; color: #000; }
+form .row { display: flex; gap: 0.5em; flex-wrap: wrap; margin-top: 1em; }
+form .row input { flex: 1 1 10em; }
+input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number] { -moz-appearance: textfield; }
+
+/* ---------- Meddelanden överst ---------- */
+#message {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    max-width: 1024px;
+    margin: 0 auto;
+    padding: 1em;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s linear;
+    z-index: 9999;
+}
+#message.info { opacity: 1; background: rgba(41, 101, 41, 0.92); }
+#message.error { opacity: 1; background: rgba(132, 0, 0, 0.9); }
+
+/* ---------- Handicap och rundor ---------- */
+.summary { text-align: center; padding-bottom: 1em; }
+.hcp {
+    border: 0;
+    background: var(--card);
+    border-radius: 16px;
+    padding: 0.6em 1.4em;
+    font-size: 1.5em;
+    font-weight: bold;
+    letter-spacing: 0.02em;
+}
+.hcp span { color: var(--accent); }
+.synced { color: var(--muted); font-size: 0.85em; margin: 0.6em 0 0; }
+.stats { margin: 1em auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(11em, 1fr)); gap: 0.4em; }
+.stats div { background: var(--card); border-radius: 8px; padding: 0.4em; font-variant-numeric: tabular-nums; }
+
+table { border-collapse: collapse; width: 100%; margin-top: 1em; text-align: left; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.7em 0.9em; }
+th { font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+tbody tr { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+tr.counts { background-color: rgba(219, 244, 80, 0.10); box-shadow: inset 3px 0 0 var(--accent); }
+tr.old { opacity: 0.45; }
+tr.manual td:nth-child(2) { font-style: italic; }
+td .pcc { float: right; color: var(--muted); }
+
+.logo { display: block; max-width: 80px; margin: 2em auto; }
+
+/* ---------- Chatten ---------- */
+.chat { padding: 0; overflow: hidden; }
+.chat-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+    padding: 0.75em 1em;
+    background: rgba(0, 0, 0, 0.3);
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
+}
+.chat-avatar {
+    width: 2.4em; height: 2.4em;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 1.05em;
+    flex-shrink: 0;
+}
+.chat-title { display: flex; flex-direction: column; line-height: 1.25; flex: 1; }
+.chat-title span { font-size: 0.8em; color: var(--muted); }
+.chat-close { background: none; border: 0; font-size: 1.3em; padding: 0.25em 0.4em; }
+
+.chat-messages {
+    min-height: 150px;
+    max-height: 55vh;
+    overflow-y: auto;
+    padding: 1em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75em;
+}
+.chat-msg { padding: 0.75em 1em; border-radius: 16px; max-width: 88%; line-height: 1.5; }
+.chat-msg.assistant { background: rgba(0, 66, 8, 0.45); border-bottom-left-radius: 4px; }
+.chat-msg.user { background: var(--accent); color: var(--accent-ink); margin-left: auto; border-bottom-right-radius: 4px; }
+.chat-msg.assistant strong { color: var(--accent); }
+.chat-msg p, .chat-msg ul, .chat-msg ol { margin: 0.4em 0; }
+.chat-msg ul, .chat-msg ol { padding-left: 1.4em; }
+.chat-msg h1, .chat-msg h2, .chat-msg h3 { margin: 0.4em 0 0.2em; font-size: 1.05em; }
+.chat-msg code { background: rgba(0, 0, 0, 0.3); padding: 1px 4px; border-radius: 3px; font-size: 0.9em; }
+.chat-msg pre { background: rgba(0, 0, 0, 0.3); padding: 0.75em; border-radius: 4px; overflow-x: auto; }
+.chat-msg pre code { background: none; padding: 0; }
+/* Tabeller i svaren: kompakta, och skrollbara i sidled om de ändå blir för breda */
+.chat-msg table { display: block; overflow-x: auto; font-size: 0.85em; margin: 0.5em 0; border-radius: 8px; background: rgba(0, 0, 0, 0.18); }
+.chat-msg th, .chat-msg td { padding: 0.4em 0.6em; white-space: nowrap; }
+.chat-msg td:first-child { white-space: normal; min-width: 7em; }
+.chat-msg.loading span { animation: dot-blink 1.4s infinite both; display: inline-block; letter-spacing: 0.2em; }
+.chat-msg.loading span:nth-child(2) { animation-delay: 0.2s; }
+.chat-msg.loading span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dot-blink { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
+
+#chatForm { display: flex; gap: 0.5em; padding: 0.75em 1em; border-top: 1px solid var(--line); }
+#chatForm input {
+    flex: 1;
+    max-width: none;
+    border-radius: 22px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 0.75em 1em;
+}
+#chatForm input:focus { outline: none; border-color: var(--accent); }
+#chatForm .button { border-radius: 22px; }
+
+/* ---------- Mobil ---------- */
+@media only screen and (max-width: 600px) {
+    body { background: rgb(66, 101, 100); }
+    .opt { display: none; }
+    form input, form select { max-width: none; }
+
+    /* Chatten tar hela skärmen */
+    .chat:not(.hidden) {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        margin: 0;
+        border-radius: 0;
+        display: flex;
+        flex-direction: column;
+        background: rgb(11, 57, 57);
+    }
+    .chat:not(.hidden) .chat-messages { flex: 1; max-height: none; padding: 0.75em 1em; }
+    .chat:not(.hidden) #chatForm { flex-shrink: 0; background: rgba(0, 0, 0, 0.25); }
+}

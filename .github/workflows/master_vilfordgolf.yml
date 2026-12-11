@@ -9,6 +9,7 @@ on:
       - 'master'
     paths:
       - 'backend/**'
+      - 'tests/**'
       - '.github/workflows/master_vilfordgolf.yml'
   workflow_dispatch:
 
@@ -28,6 +29,9 @@ jobs:
 
       - name: Build with dotnet
         run: dotnet build backend/backend.csproj --configuration Release
+
+      - name: Test
+        run: dotnet test tests/Golf.Tests/Golf.Tests.csproj --configuration Release
 
       - name: dotnet publish
         run: dotnet publish backend/backend.csproj -c Release -o "${{env.DOTNET_ROOT}}/myapp"

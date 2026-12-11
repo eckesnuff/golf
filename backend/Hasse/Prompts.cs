@@ -1,4 +1,4 @@
-namespace backend.Services
+namespace backend.Hasse
 {
     public static class Prompts
     {

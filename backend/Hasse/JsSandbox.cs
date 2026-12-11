@@ -2,7 +2,7 @@ using System;
 using Jint;
 using Jint.Runtime;
 
-namespace backend.Services
+namespace backend.Hasse
 {
     /// <summary>
     /// Kör JavaScript som modellen har skrivit mot EN spelares rundor.

@@ -43,7 +43,7 @@ public static class Endpoints
     }
 
     private static async Task<IResult> Login(LoginRequest req, MinGolfClient minGolf, RoundStore store,
-        SessionStore sessions, IConfiguration config, TelemetryClient telemetry)
+        SessionStore sessions, TelemetryClient telemetry)
     {
         var golfId = GolfId.Normalize(req.GolfId);
         if (golfId is null || string.IsNullOrEmpty(req.Password))
@@ -71,11 +71,9 @@ public static class Endpoints
         };
 
         // Visa det som redan är sparat direkt; nya rundor hämtas separat med /rounds/sync.
-        // Dokument med det gamla id:t (saltad hash) flyttas till golf-id:t här.
-        var salt = config["Salt"];
-        var doc = await store.GetOrMoveAsync(golfId, string.IsNullOrEmpty(salt) ? null : GolfId.LegacyId(golfId, salt));
+        var doc = await store.GetAsync(golfId);
         if (doc is not null && UpdateName(doc, session)) await store.SaveAsync(doc);
-        session.SetRounds(doc?.Scores ?? [], doc?.LastSynced ?? doc?.Modified);
+        session.SetRounds(doc?.Scores ?? [], doc?.LastSynced);
         var needsSync = session.LastSynced is not { } synced || DateTime.UtcNow - synced > SyncAfter;
 
         return Results.Ok(new LoginResponse(sessions.Add(session), person.FirstName,

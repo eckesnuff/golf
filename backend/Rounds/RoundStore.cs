@@ -12,7 +12,7 @@ public class GolferDoc
     public string? FirstName { get; set; }
     public string? LastName { get; set; }
     public DateTime Modified { get; set; }
-    /// <summary>När rundorna senast hämtades från Min Golf. Saknas i äldre dokument: använd då Modified.</summary>
+    /// <summary>När rundorna senast hämtades från Min Golf.</summary>
     public DateTime? LastSynced { get; set; }
     public string Gender { get; set; } = "";
     [JsonProperty("scores")] public JArray Scores { get; set; } = new();
@@ -22,7 +22,7 @@ public class GolferDoc
 public class RoundStore(CosmosClient client)
 {
     private const string Database = "GolferServiceDB";
-    private const string ContainerName = "Golfers_v2";
+    private const string ContainerName = "Players";
 
     private readonly Container _container = client.GetContainer(Database, ContainerName);
 
@@ -45,22 +45,6 @@ public class RoundStore(CosmosClient client)
     }
 
     public Task SaveAsync(GolferDoc doc) => _container.UpsertItemAsync(doc, new PartitionKey(doc.Id));
-
-    /// <summary>
-    /// Dokumentet för ett golf-id. Finns det bara under det gamla id:t (saltad hash)
-    /// flyttas det till golf-id:t först.
-    /// </summary>
-    public async Task<GolferDoc?> GetOrMoveAsync(string golfId, string? legacyId)
-    {
-        var doc = await GetAsync(golfId);
-        if (doc is not null || legacyId is null) return doc;
-        if (await GetAsync(legacyId) is not { } legacy) return null;
-
-        legacy.Id = golfId;
-        await SaveAsync(legacy);
-        await _container.DeleteItemAsync<GolferDoc>(legacyId, new PartitionKey(legacyId));
-        return legacy;
-    }
 
     /// <summary>Slår ihop sparade och nyhämtade rundor. Har de samma id vinner den nyhämtade.</summary>
     public static JArray Merge(JArray stored, IEnumerable<JObject> fetched)

@@ -24,9 +24,12 @@ builder.Services.AddSingleton(new ChatOptions(config.GetValue("Chat:MaxQuestions
 // Utan cookies, så att ingen inloggning mot Min Golf kan följa med till en annan användares anrop.
 builder.Services.AddHttpClient<MinGolfClient>()
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
+// Webben på golf.vilford.com. Under utveckling även localhost och index.html öppnad som fil (origin "null").
+var isDevelopment = builder.Environment.IsDevelopment();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .SetIsOriginAllowed(origin => origin == "https://golf.vilford.com" ||
-                                  (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback))
+                                  (isDevelopment && (origin == "null" ||
+                                      (Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback))))
     .AllowAnyHeader()
     .AllowAnyMethod()));
 

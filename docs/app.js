@@ -1,8 +1,9 @@
 // Golf by Vilford. Webben visar bara: allt räknas i backend.
 "use strict";
 
-const API = ["localhost", "127.0.0.1"].includes(location.hostname)
-    ? "https://localhost:5001"
+// Lokalt (index.html öppnad som fil, eller från localhost) går anropen till backend på din dator.
+const API = location.protocol === "file:" || ["localhost", "127.0.0.1"].includes(location.hostname)
+    ? "http://localhost:5080"
     : "https://api.golf.vilford.com";
 
 const state = {

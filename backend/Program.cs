@@ -46,7 +46,7 @@ app.UseCors();
 app.MapGolfApi();
 await app.RunAsync();
 
-/// <summary>Kopplar telemetri i Application Insights till den inloggade spelaren (saltad hash).</summary>
+/// <summary>Kopplar telemetri i Application Insights till den inloggade spelaren (golf-id).</summary>
 internal class AuthenticatedUserInitializer(IHttpContextAccessor accessor) : ITelemetryInitializer
 {
     public void Initialize(ITelemetry telemetry)

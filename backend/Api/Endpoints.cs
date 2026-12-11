@@ -59,19 +59,22 @@ public static class Endpoints
             return Error(401, "Fel golf-id eller lösenord.");
         }
 
-        telemetry.TrackEvent("user", new Dictionary<string, string> { ["id"] = golfId[..6] });
+        telemetry.TrackEvent("login");
         var person = PersonToken.Read(login.PersonToken);
         var session = new Session
         {
-            UserId = GolfId.Hash(golfId, config["Salt"] ?? ""),
-            ObfuscatedGid = golfId[..6],
+            GolfId = golfId,
             Gender = person.Gender,
             FirstName = person.FirstName,
+            LastName = person.LastName,
             MinGolfToken = login.AccessToken,
         };
 
         // Visa det som redan är sparat direkt; nya rundor hämtas separat med /rounds/sync.
-        var doc = await store.GetAsync(session.UserId);
+        // Dokument med det gamla id:t (saltad hash) flyttas till golf-id:t här.
+        var salt = config["Salt"];
+        var doc = await store.GetOrMoveAsync(golfId, string.IsNullOrEmpty(salt) ? null : GolfId.LegacyId(golfId, salt));
+        if (doc is not null && UpdateName(doc, session)) await store.SaveAsync(doc);
         session.SetRounds(doc?.Scores ?? [], doc?.LastSynced ?? doc?.Modified);
         var needsSync = session.LastSynced is not { } synced || DateTime.UtcNow - synced > SyncAfter;
 
@@ -79,10 +82,20 @@ public static class Endpoints
             session.Male ? "male" : "female", needsSync));
     }
 
+    /// <summary>Sparar spelarens namn i dokumentet, så att det syns vem det tillhör. True om något ändrades.</summary>
+    private static bool UpdateName(GolferDoc doc, Session session)
+    {
+        var first = session.FirstName ?? doc.FirstName;
+        var last = session.LastName ?? doc.LastName;
+        if (first == doc.FirstName && last == doc.LastName) return false;
+        (doc.FirstName, doc.LastName) = (first, last);
+        return true;
+    }
+
     private static async Task<IResult> Sync(HttpContext ctx, MinGolfClient minGolf, RoundStore store)
     {
         var session = ctx.Golfer();
-        var doc = await store.GetAsync(session.UserId) ?? new GolferDoc { Id = session.UserId };
+        var doc = await store.GetAsync(session.GolfId) ?? new GolferDoc { Id = session.GolfId };
 
         List<Newtonsoft.Json.Linq.JObject> fetched;
         try
@@ -99,7 +112,7 @@ public static class Endpoints
         doc.Modified = DateTime.UtcNow;
         doc.LastSynced = doc.Modified;
         doc.Gender = session.Gender;
-        doc.ObfuscatedGid = session.ObfuscatedGid;
+        UpdateName(doc, session);
         await store.SaveAsync(doc);
 
         session.SetRounds(doc.Scores, doc.LastSynced);
@@ -141,7 +154,7 @@ public static class Endpoints
         if (session is null) return Error(401, "Sessionen har gått ut. Logga in igen.");
 
         http.Items[typeof(Session)] = session;
-        http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, session.UserId)], "session"));
+        http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, session.GolfId)], "session"));
         return await next(ctx);
     }
 

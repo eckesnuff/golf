@@ -7,12 +7,11 @@ namespace backend.Sessions;
 /// <summary>En inloggad spelare. Lever i minnet på servern och nås med en slumpad token.</summary>
 public class Session
 {
-    /// <summary>Spelarens id i databasen (saltad hash av golf-id).</summary>
-    public required string UserId { get; init; }
-    /// <summary>De sex första siffrorna i golf-id, för loggning.</summary>
-    public required string ObfuscatedGid { get; init; }
+    /// <summary>Spelarens golf-id (YYMMDD-NNN), också id i databasen.</summary>
+    public required string GolfId { get; init; }
     public required string Gender { get; init; }
     public string? FirstName { get; init; }
+    public string? LastName { get; init; }
     /// <summary>Min Golfs token. Stannar på servern och behövs för att hämta nya rundor senare.</summary>
     public required string MinGolfToken { get; init; }
 

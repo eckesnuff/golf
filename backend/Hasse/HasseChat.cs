@@ -71,7 +71,7 @@ public class HasseChat(IConfiguration config)
             // Varierar, så det ligger efter brytpunkten.
             new()
             {
-                Text = $"Today's date: {DateTime.Today:yyyy-MM-dd}\nPlayer: {session.ObfuscatedGid} | Gender: {session.Gender}" +
+                Text = $"Today's date: {DateTime.Today:yyyy-MM-dd}\nPlayer's first name: {session.FirstName ?? "unknown"} | Gender: {session.Gender}" +
                        (session.GreetingSummary is null ? "" :
                            $"\nYou opened the chat with a greeting computed by code from these numbers: {session.GreetingSummary}"),
             },

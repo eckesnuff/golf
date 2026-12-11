@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace backend.MinGolf;
 
-/// <summary>Golf-id i formatet YYMMDD-NNN.</summary>
+/// <summary>Golf-id i formatet YYMMDD-NNN. Det är också spelarens id i databasen.</summary>
 public static partial class GolfId
 {
     [GeneratedRegex(@"^\d{6}-?\d{3}$")]
@@ -18,7 +18,10 @@ public static partial class GolfId
         return golfId.Contains('-') ? golfId : golfId.Insert(6, "-");
     }
 
-    /// <summary>Spelarens id i databasen: en saltad hash, så att golf-id inte sparas i klartext.</summary>
-    public static string Hash(string normalizedGolfId, string salt) =>
-        Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(normalizedGolfId + salt)));
+    /// <summary>
+    /// Id:t som dokumenten hade innan golf-id användes (saltad MD5). Behövs bara för att flytta
+    /// gamla dokument vid inloggning; kan tas bort när alla aktiva spelare har loggat in en gång.
+    /// </summary>
+    public static string LegacyId(string golfId, string salt) =>
+        Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(golfId + salt)));
 }

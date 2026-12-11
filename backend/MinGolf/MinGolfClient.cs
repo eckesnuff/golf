@@ -6,16 +6,21 @@ using Newtonsoft.Json.Linq;
 
 namespace backend.MinGolf;
 
-public record MinGolfLogin(string AccessToken, string PersonToken);
+/// <summary>
+/// En inloggning mot Min Golf: token och de cookies Min Golf satte. Hör till en enda spelare
+/// och sparas i dennes session, så att rundor kan hämtas senare.
+/// </summary>
+public record MinGolfLogin(string AccessToken, string PersonToken, string Cookies);
 
-/// <summary>Min Golf godkände inte inloggningen: fel lösenord, eller en token som har gått ut.</summary>
+/// <summary>Min Golf godkände inte inloggningen: fel lösenord, eller en inloggning som har gått ut.</summary>
 public class MinGolfUnauthorizedException() : Exception("Min Golf godkände inte inloggningen.");
 
 /// <summary>
 /// Det enda stället som pratar med Min Golf. Håller inget tillstånd per användare:
-/// token skickas in i varje anrop.
+/// inloggningen skickas in i varje anrop. HttpClient hanterar inga cookies själv,
+/// så att ingen spelares inloggning kan följa med till någon annans anrop.
 /// </summary>
-public class MinGolfClient(HttpClient http)
+public class MinGolfClient(HttpClient http, ILogger<MinGolfClient> log)
 {
     private const string LoginUrl = "https://mingolf.golf.se/login/api/Users/Login";
     private const string ScoresUrl = "https://mingolf.golf.se/start/api/persons/scores";
@@ -32,23 +37,36 @@ public class MinGolfClient(HttpClient http)
         response.EnsureSuccessStatusCode();
 
         var json = JObject.Parse(await response.Content.ReadAsStringAsync());
-        return new((string?)json["accessToken"] ?? "", (string?)json["personToken"] ?? "");
+        // Bara "namn=värde" från varje Set-Cookie; attribut som Path och Expires behövs inte.
+        var cookies = response.Headers.TryGetValues("Set-Cookie", out var setCookies)
+            ? string.Join("; ", setCookies.Select(c => c.Split(';')[0].Trim()))
+            : "";
+        return new((string?)json["accessToken"] ?? "", (string?)json["personToken"] ?? "", cookies);
     }
 
     /// <summary>
     /// Spelarens rundor i rådata. Med <paramref name="newerThan"/> slutar vi bläddra
     /// när en sida innehåller rundor vi redan har.
     /// </summary>
-    public async Task<List<JObject>> FetchScoresAsync(string accessToken, DateTime? newerThan)
+    public async Task<List<JObject>> FetchScoresAsync(MinGolfLogin login, DateTime? newerThan)
     {
         var scores = new List<JObject>();
         for (var page = 0; page < MaxPages; page++)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{ScoresUrl}?offset={page * PageSize}");
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            if (login.AccessToken.Length > 0)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", login.AccessToken);
+            if (login.Cookies.Length > 0)
+                request.Headers.Add("Cookie", login.Cookies);
+
             using var response = await http.SendAsync(request);
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                log.LogWarning("Min Golf nekade hämtning av rundor: {Status}, token {HasToken}, cookies {Cookies}",
+                    (int)response.StatusCode, login.AccessToken.Length > 0,
+                    string.Join(", ", login.Cookies.Split("; ").Select(c => c.Split('=')[0])));
                 throw new MinGolfUnauthorizedException();
+            }
             response.EnsureSuccessStatusCode();
 
             var batch = (JObject.Parse(await response.Content.ReadAsStringAsync())["scores"] as JArray)?

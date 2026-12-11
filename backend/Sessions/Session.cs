@@ -1,4 +1,5 @@
 using backend.Hasse;
+using backend.MinGolf;
 using backend.Rounds;
 using Newtonsoft.Json.Linq;
 
@@ -12,8 +13,8 @@ public class Session
     public required string Gender { get; init; }
     public string? FirstName { get; init; }
     public string? LastName { get; init; }
-    /// <summary>Min Golfs token. Stannar på servern och behövs för att hämta nya rundor senare.</summary>
-    public required string MinGolfToken { get; init; }
+    /// <summary>Inloggningen mot Min Golf (token och cookies). Stannar på servern och behövs för att hämta nya rundor.</summary>
+    public required MinGolfLogin MinGolf { get; init; }
 
     public bool Male => Gender == "Male";
 

@@ -67,7 +67,7 @@ public static class Endpoints
             Gender = person.Gender,
             FirstName = person.FirstName,
             LastName = person.LastName,
-            MinGolfToken = login.AccessToken,
+            MinGolf = login,
         };
 
         // Visa det som redan är sparat direkt; nya rundor hämtas separat med /rounds/sync.
@@ -98,7 +98,7 @@ public static class Endpoints
         List<Newtonsoft.Json.Linq.JObject> fetched;
         try
         {
-            fetched = await minGolf.FetchScoresAsync(session.MinGolfToken, RoundStore.Newest(doc.Scores));
+            fetched = await minGolf.FetchScoresAsync(session.MinGolf, RoundStore.Newest(doc.Scores));
         }
         catch (MinGolfUnauthorizedException)
         {

@@ -84,7 +84,7 @@ async function addManualRound(courseId, score) {
 function endSession() {
     state.token = null;
     document.body.classList.remove("has-session");
-    $("#chat").classList.add("hidden");
+    closeChat();
     notify("Sessionen har gått ut. Logga in igen.", "error", 4000);
 }
 
@@ -132,12 +132,32 @@ function fail(error) {
 
 function hidePanels() {
     document.querySelectorAll(".toggle").forEach((panel) => panel.classList.add("hidden"));
+    document.body.classList.remove("chat-open");
 }
 
 function showPanel(id) {
     const panel = document.getElementById(id);
     document.querySelectorAll(".toggle").forEach((p) => p.classList.toggle("hidden", p !== panel));
-    panel.querySelector("select, input")?.focus();
+    document.body.classList.toggle("chat-open", id === "chat");
+    if (id === "chat") fitChatToScreen();
+    // På mobilen fälls tangentbordet inte upp av sig självt: det skulle dölja Hasses hälsning.
+    if (id !== "chat" || !matchMedia("(pointer: coarse)").matches) panel.querySelector("select, input")?.focus();
+}
+
+function closeChat() {
+    $("#chat").classList.add("hidden");
+    document.body.classList.remove("chat-open");
+}
+
+// iOS krymper inte sidan när tangentbordet öppnas. Chatten följer därför den yta som faktiskt syns.
+function fitChatToScreen(event) {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const chat = $("#chat");
+    chat.style.setProperty("--vv-top", `${viewport.offsetTop}px`);
+    chat.style.setProperty("--vv-height", `${viewport.height}px`);
+    // När tangentbordet öppnas eller stängs: håll den senaste repliken synlig.
+    if (event?.type === "resize") $("#chatMessages").scrollTop = $("#chatMessages").scrollHeight;
 }
 
 // ---------- Hasse ----------
@@ -204,7 +224,9 @@ function init() {
         button.addEventListener("click", () => showPanel(button.dataset.panel)));
     $("#syncBtn").addEventListener("click", sync);
     $("#chatBtn").addEventListener("click", openChat);
-    $("#chatClose").addEventListener("click", () => $("#chat").classList.add("hidden"));
+    $("#chatClose").addEventListener("click", closeChat);
+    window.visualViewport?.addEventListener("resize", fitChatToScreen);
+    window.visualViewport?.addEventListener("scroll", fitChatToScreen);
     $(".hcp").addEventListener("click", () => $(".stats").classList.toggle("hidden"));
 
     $("#login").addEventListener("submit", async (e) => {

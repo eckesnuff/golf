@@ -190,10 +190,14 @@ td .pcc { float: right; color: var(--muted); }
     .opt { display: none; }
     form input, form select { max-width: none; }
 
-    /* Chatten tar hela skärmen */
+    /* Chatten tar den yta som syns. --vv-top och --vv-height sätts från visualViewport i app.js,
+       så att chatten krymper ovanför tangentbordet i stället för att sidan bakom skymtar fram. */
     .chat:not(.hidden) {
         position: fixed;
-        inset: 0;
+        top: var(--vv-top, 0);
+        left: 0;
+        right: 0;
+        height: var(--vv-height, 100dvh);
         z-index: 1000;
         margin: 0;
         border-radius: 0;
@@ -201,6 +205,8 @@ td .pcc { float: right; color: var(--muted); }
         flex-direction: column;
         background: rgb(11, 57, 57);
     }
-    .chat:not(.hidden) .chat-messages { flex: 1; max-height: none; padding: 0.75em 1em; }
+    .chat:not(.hidden) .chat-messages { flex: 1; max-height: none; padding: 0.75em 1em; overscroll-behavior: contain; }
     .chat:not(.hidden) #chatForm { flex-shrink: 0; background: rgba(0, 0, 0, 0.25); }
+    /* Sidan bakom chatten ska inte gå att skrolla. */
+    body.chat-open { overflow: hidden; }
 }

@@ -75,7 +75,7 @@ namespace backend.Controllers
             var latestKnownDate = existingDoc?.Scores?.Count > 0
                 ? existingDoc.Scores.Max(s => ((DateTime)s["date"]).ToString("yyyy-MM-dd HH:mm"))
                 : null;
-            var myGolfData = await myGolfService.GetMyGolfRawData(latestKnownDate);
+            var myGolfData = await myGolfService.GetMyGolfRawData(loginResult.Data.AccessToken, latestKnownDate);
 
             if (myGolfData.Success)
             {
@@ -105,7 +105,7 @@ namespace backend.Controllers
                 if (mergedScores.Count == 0)
                     return Result.Error("Kunde inte parsa rundor");
 
-                var gender = dataConverter.GetGenderFromToken(loginResult.Data);
+                var gender = dataConverter.GetGenderFromToken(loginResult.Data.PersonToken);
                 await persistence.SaveGolferV2Async(new GolferDocV2
                 {
                     Id = hash,
@@ -120,7 +120,7 @@ namespace backend.Controllers
 
                 var sessionToken = Guid.NewGuid().ToString("N");
                 var (greeting, greetingSummary) = HasseGreeting.Build(
-                    mergedScores, dataConverter.GetFirstNameFromToken(loginResult.Data));
+                    mergedScores, dataConverter.GetFirstNameFromToken(loginResult.Data.PersonToken));
                 _cache.Set(sessionToken, new GolferSession
                 {
                     RoundsJson = BuildRoundsJson(mergedScores),

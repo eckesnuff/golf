@@ -733,7 +733,8 @@ tr.top8 { background-color: rgba(219,244,80,0.10); box-shadow: inset 3px 0 0 var
                 div.className += " loading";
                 div.innerHTML = "<span>●</span><span>●</span><span>●</span>";
             } else if(role==="assistant"){
-                div.innerHTML = marked.parse(content);
+                // Svaren kan innehålla fritext från Min Golf (t.ex. markörnamn): rensa bort HTML/skript.
+                div.innerHTML = DOMPurify.sanitize(marked.parse(content));
             } else {
                 div.textContent = content;
             }
@@ -812,6 +813,7 @@ tr.top8 { background-color: rgba(219,244,80,0.10); box-shadow: inset 3px 0 0 var
    );window[aiName]=aisdk,aisdk.queue&&0===aisdk.queue.length&&aisdk.trackPageView({});
     </script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
     </head>
     <body>
         <div id="message"></div>

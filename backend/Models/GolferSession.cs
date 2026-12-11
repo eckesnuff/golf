@@ -14,6 +14,8 @@ namespace backend.Models
         public string GreetingSummary { get; set; }
         /// <summary>Bara frågor och svar i text. Råa verktygsresultat sparas inte mellan frågor.</summary>
         public List<ClaudeMessage> History { get; set; } = new();
+        /// <summary>Antal frågor i sessionen. Ett fält, så att det kan räknas upp med Interlocked.</summary>
+        public int QuestionCount;
     }
 
     public class ClaudeMessage
